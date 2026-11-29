@@ -1,39 +1,35 @@
-import { Alert, Container } from "react-bootstrap"
+import { Container } from "react-bootstrap"
+import { Outlet, useLocation, useNavigate } from "react-router-dom"
 import Sidebar from "./components/Sidebar"
 import Topbar from "./components/Topbar"
 import Toast from "./components/Toast"
 import { ROLES } from "./components/roles.jsx"
 import { useAuth } from "./auth/useAuth"
+import { rutaDeVista, vistaDeRuta, vistasPermitidas } from "./auth/permisos"
 import { useFleet } from "./context/useFleet"
-import ClienteView from "./views/ClienteView"
-import ConductorView from "./views/ConductorView"
-import SupervisorView from "./views/SupervisorView"
-import JefeView from "./views/JefeView"
-import MantenimientoView from "./views/MantenimientoView"
-import AdminView from "./views/AdminView"
 
 function App() {
   const { toast } = useFleet()
   const { usuario, logout } = useAuth()
-  const role = usuario.rol.toLowerCase()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
 
-  const vistas = {
-    cliente: <ClienteView clienteId={usuario.clienteId} />,
-    conductor: <ConductorView conductorId={usuario.conductorId} />,
-    supervisor: <SupervisorView />,
-    jefe: <JefeView />,
-    mantenimiento: <MantenimientoView />,
-    admin: <AdminView />,
-  }
+  const vistas = vistasPermitidas(usuario.rol)
+  const roles = ROLES.filter((r) => vistas.some((v) => v.rol === r.id))
 
   return (
     <>
       <div className="shell d-flex flex-column flex-lg-row">
-        <Sidebar currentRole={role} roles={ROLES.filter((r) => r.id === role)} onLogout={logout} />
+        <Sidebar
+          currentRole={vistaDeRuta(pathname)}
+          roles={roles}
+          onChange={(id) => navigate(rutaDeVista(id))}
+          onLogout={logout}
+        />
         <div className="main flex-grow-1">
           <Topbar usuario={usuario} onLogout={logout} />
           <Container fluid="xl" className="py-4 pb-5">
-            {vistas[role] ?? <Alert variant="warning">Tu rol no tiene una vista asignada.</Alert>}
+            <Outlet />
           </Container>
         </div>
       </div>

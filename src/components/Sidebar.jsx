@@ -22,7 +22,7 @@ function Sidebar({ currentRole, onChange, roles = ROLES, onLogout }) {
         <Container fluid>
           <Navbar.Brand as="div" className="d-flex align-items-center gap-2 mb-0">
             <span className="side-mark">TR</span>
-            <span className="fs-6">{actual.label}</span>
+            <span className="fs-6">{actual?.label ?? "Ruta Control"}</span>
           </Navbar.Brand>
           <Navbar.Toggle label="Abrir menú" onClick={() => setAbierto(true)} />
         </Container>
