@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { describe, it, expect, vi } from "vitest"
 import App from "./App"
 import { AuthContext } from "./auth/authContext"
@@ -15,39 +16,70 @@ const usuarioDe = (rol, extra = {}) => ({
   ...extra,
 })
 
-const renderApp = (usuario, logout = vi.fn()) =>
+function Ubicacion() {
+  const { pathname } = useLocation()
+  return <p data-testid="ruta">{pathname}</p>
+}
+
+const renderApp = (usuario, { ruta = "/", logout = vi.fn() } = {}) =>
   render(
     <AuthContext.Provider value={{ usuario, logout }}>
       <MemoryFleetProvider>
-        <App />
+        <MemoryRouter initialEntries={[ruta]}>
+          <Routes>
+            <Route element={<App />}>
+              <Route path="*" element={<p>contenido de la ruta</p>} />
+            </Route>
+          </Routes>
+          <Ubicacion />
+        </MemoryRouter>
       </MemoryFleetProvider>
     </AuthContext.Provider>
   )
 
-describe("App", () => {
-  it.each([
-    [usuarioDe("CLIENTE", { clienteId: 1 }), "Portal del cliente"],
-    [usuarioDe("CONDUCTOR", { conductorId: 1 }), "App del conductor"],
-    [usuarioDe("SUPERVISOR"), "Tablero de despacho"],
-    [usuarioDe("JEFE"), "Panorama de flota"],
-    [usuarioDe("MANTENIMIENTO"), "Mantenimiento de flota"],
-    [usuarioDe("ADMIN"), "Reportes de gestión"],
-  ])("muestra solo la vista que corresponde al rol %#", (usuario, titulo) => {
-    renderApp(usuario)
+describe("App (estructura con sesión)", () => {
+  it("muestra el contenido de la ruta actual", () => {
+    renderApp(usuarioDe("JEFE"), { ruta: "/jefe" })
 
-    expect(screen.getByRole("heading", { name: titulo })).toBeInTheDocument()
+    expect(screen.getByText("contenido de la ruta")).toBeInTheDocument()
   })
 
-  it("no ofrece cambiar a otros roles", () => {
-    renderApp(usuarioDe("SUPERVISOR"))
+  it("un rol operativo solo ve su propia opción en el menú", () => {
+    renderApp(usuarioDe("SUPERVISOR"), { ruta: "/supervisor" })
 
     expect(screen.getByRole("button", { name: "Supervisor de ruta" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Administrador" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Cliente" })).not.toBeInTheDocument()
   })
 
+  it("el administrador ve los paneles de gestión y no los de cliente ni conductor", () => {
+    renderApp(usuarioDe("ADMIN"), { ruta: "/admin" })
+
+    for (const nombre of ["Supervisor de ruta", "Jefe de flota", "Mantenimiento", "Administrador"]) {
+      expect(screen.getByRole("button", { name: nombre })).toBeInTheDocument()
+    }
+    expect(screen.queryByRole("button", { name: "Cliente" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Conductor" })).not.toBeInTheDocument()
+  })
+
+  it("marca como activa la opción de la ruta actual", () => {
+    renderApp(usuarioDe("ADMIN"), { ruta: "/jefe" })
+
+    expect(screen.getByRole("button", { name: "Jefe de flota" })).toHaveClass("active")
+    expect(screen.getByRole("button", { name: "Administrador" })).not.toHaveClass("active")
+  })
+
+  it("navega a otra vista permitida desde el menú", async () => {
+    const user = userEvent.setup()
+    renderApp(usuarioDe("ADMIN"), { ruta: "/admin" })
+
+    await user.click(screen.getByRole("button", { name: "Mantenimiento" }))
+
+    expect(screen.getByTestId("ruta")).toHaveTextContent("/mantenimiento")
+  })
+
   it("muestra el nombre y el rol de quien inició sesión", () => {
-    renderApp(usuarioDe("JEFE", { nombre: "Camila Díaz" }))
+    renderApp(usuarioDe("JEFE", { nombre: "Camila Díaz" }), { ruta: "/jefe" })
 
     expect(screen.getByText("Camila Díaz")).toBeInTheDocument()
     expect(screen.getAllByText("Jefe de flota").length).toBeGreaterThan(0)
@@ -56,35 +88,10 @@ describe("App", () => {
   it("cierra la sesión desde el botón de la barra superior", async () => {
     const user = userEvent.setup()
     const logout = vi.fn()
-    renderApp(usuarioDe("ADMIN"), logout)
+    renderApp(usuarioDe("ADMIN"), { ruta: "/admin", logout })
 
     await user.click(screen.getByText("Cerrar sesión"))
 
     expect(logout).toHaveBeenCalledTimes(1)
-  })
-
-  it("el cliente no puede elegir ver como otro cliente", () => {
-    renderApp(usuarioDe("CLIENTE", { clienteId: 1 }))
-
-    expect(screen.queryByRole("combobox", { name: "Cliente" })).not.toBeInTheDocument()
-  })
-
-  it("muestra un aviso al solicitar un viaje", async () => {
-    const user = userEvent.setup()
-    renderApp(usuarioDe("CLIENTE", { clienteId: 1 }))
-
-    await user.type(screen.getByLabelText(/Origen/), "Santiago")
-    await user.type(screen.getByLabelText(/Destino/), "Concepción")
-    await user.type(screen.getByLabelText(/Descripción de la carga/), "Repuestos")
-    await user.click(screen.getByRole("button", { name: "Solicitar viaje" }))
-
-    expect(await screen.findByText("Solicitud de viaje enviada.")).toBeVisible()
-  })
-
-  it("el conductor solo ve sus propios viajes", () => {
-    renderApp(usuarioDe("CONDUCTOR", { conductorId: 1 }))
-
-    expect(screen.getAllByRole("button", { name: "Iniciar viaje (marcar en tránsito)" })).toHaveLength(1)
-    expect(screen.queryByRole("combobox", { name: "Conductor" })).not.toBeInTheDocument()
   })
 })

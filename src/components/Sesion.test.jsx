@@ -80,3 +80,12 @@ describe("Topbar con sesión", () => {
     expect(screen.queryByRole("button", { name: "Cerrar sesión" })).not.toBeInTheDocument()
   })
 })
+
+describe("Sidebar en páginas sin un rol activo", () => {
+  it("no falla cuando la ruta actual no corresponde a ninguna vista", () => {
+    render(<Sidebar currentRole={undefined} roles={ROLES.filter((r) => r.id === "jefe")} onLogout={vi.fn()} />)
+
+    expect(screen.getByText("Ruta Control")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Jefe de flota" })).not.toHaveClass("active")
+  })
+})
