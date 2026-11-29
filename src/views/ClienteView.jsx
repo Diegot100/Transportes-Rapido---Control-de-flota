@@ -56,6 +56,7 @@ function ClienteView({ clienteId, onChangeCliente }) {
         title="Portal del cliente"
         description="Solicita un viaje y sigue el estado de tu carga. Solo ves la información de tus propios viajes."
       >
+        {onChangeCliente && (
         <div className="d-flex align-items-center gap-2 small text-secondary">
           <span>Viendo como</span>
           <Form.Select
@@ -72,6 +73,7 @@ function ClienteView({ clienteId, onChangeCliente }) {
             ))}
           </Form.Select>
         </div>
+        )}
       </RoleHead>
 
       <Row className="g-4">

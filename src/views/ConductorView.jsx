@@ -40,6 +40,7 @@ function ConductorView({ conductorId, onChangeConductor }) {
         title="App del conductor"
         description="Pantalla pensada para uso en el teléfono, con botones grandes e instrucciones claras."
       >
+        {onChangeConductor && (
         <div className="d-flex align-items-center gap-2 small text-secondary">
           <span>Viendo como</span>
           <Form.Select
@@ -56,6 +57,7 @@ function ConductorView({ conductorId, onChangeConductor }) {
             ))}
           </Form.Select>
         </div>
+        )}
       </RoleHead>
 
       <h3 className="section-title">Viajes asignados</h3>

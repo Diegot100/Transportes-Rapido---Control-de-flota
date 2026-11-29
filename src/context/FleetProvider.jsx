@@ -1,81 +1,159 @@
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Alert, Button } from "react-bootstrap"
 import { FleetContext } from "./fleetContext"
-import { fleetReducer } from "./fleetReducer"
-import {
-  clientesIniciales,
-  conductoresIniciales,
-  mantencionesIniciales,
-  vehiculosIniciales,
-  viajesIniciales,
-} from "../data/initialData"
+import { useAuth } from "../auth/useAuth"
+import { fleetApi } from "../api/fleetApi"
 
-const estadoInicial = {
-  vehiculos: vehiculosIniciales,
-  conductores: conductoresIniciales,
-  clientes: clientesIniciales,
-  trips: viajesIniciales,
-  maintenance: mantencionesIniciales,
+const RECURSOS_POR_ROL = {
+  cliente: ["viajes"],
+  conductor: ["viajes", "combustible"],
+  supervisor: ["viajes", "vehiculos", "conductores", "clientes"],
+  jefe: ["viajes", "vehiculos", "conductores", "mantenciones"],
+  mantenimiento: ["vehiculos", "mantenciones"],
+  admin: ["viajes", "vehiculos", "conductores", "clientes", "mantenciones", "combustible"],
+}
+
+const CARGADORES = {
+  viajes: () => fleetApi.listarViajes(),
+  vehiculos: () => fleetApi.listarVehiculos(),
+  conductores: () => fleetApi.listarConductores(),
+  clientes: () => fleetApi.listarClientes(),
+  mantenciones: () => fleetApi.listarMantenciones(),
+  combustible: () => fleetApi.listarCombustible(),
+}
+
+const ESTADO_VACIO = {
+  vehiculos: [],
+  conductores: [],
+  clientes: [],
+  trips: [],
+  maintenance: [],
   fuelLogs: [],
 }
 
-const hoy = () => new Date().toISOString().slice(0, 10)
+const unicos = (items) => [...new Map(items.map((item) => [item.id, item])).values()]
+
+const derivarClientes = (trips) => unicos(trips.map((t) => ({ id: t.clienteId, nombre: t.clienteNombre })))
+
+const derivarConductores = (trips) =>
+  unicos(trips.filter((t) => t.conductorId).map((t) => ({ id: t.conductorId, nombre: t.conductorNombre })))
+
+const hoyLocal = () => new Date().toLocaleDateString("en-CA")
 
 export function FleetProvider({ children }) {
-  const [state, dispatch] = useReducer(fleetReducer, estadoInicial)
+  const { usuario } = useAuth()
+  const rol = usuario.rol.toLowerCase()
+
+  const [state, setState] = useState(ESTADO_VACIO)
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState(null)
   const [toast, setToast] = useState(null)
+  const stateRef = useRef(state)
+
+  useEffect(() => {
+    stateRef.current = state
+  }, [state])
 
   const showToast = useCallback((msg) => setToast({ msg, key: Date.now() }), [])
 
   useEffect(() => {
-    if (!toast) return
+    if (!toast) return undefined
     const t = setTimeout(() => setToast(null), 2600)
     return () => clearTimeout(t)
   }, [toast])
 
-  const actions = useMemo(
-    () => ({
-      solicitarViaje: (data) => {
-        dispatch({ type: "SOLICITAR_VIAJE", payload: data })
-        showToast("Solicitud de viaje enviada.")
-      },
-      asignarViaje: (id, patente, conductorId) => {
-        const v = state.vehiculos.find((v) => v.patente === patente)
-        const c = state.conductores.find((c) => c.id === conductorId)
-        dispatch({ type: "ASIGNAR_VIAJE", payload: { id, patente, conductorId } })
-        showToast(`Viaje ${id} asignado a ${v?.patente} / ${c?.nombre}.`)
-      },
-      cancelarViaje: (id) => {
-        dispatch({ type: "CANCELAR_VIAJE", payload: { id } })
-        showToast(`Viaje ${id} cancelado.`)
-      },
-      avanzarViaje: (id, to) => {
-        dispatch({ type: "AVANZAR_VIAJE", payload: { id, to } })
-        showToast("Estado del viaje actualizado.")
-      },
-      agregarNovedad: (id, texto) => {
-        dispatch({ type: "AGREGAR_NOVEDAD", payload: { id, texto } })
-        showToast("Novedad reportada al supervisor.")
-      },
-      actualizarUbicacion: (id, lugar) => {
-        const hora = new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })
-        dispatch({ type: "ACTUALIZAR_UBICACION", payload: { id, lugar, hora } })
-        showToast("Ubicación actualizada. El cliente ya puede verla.")
-      },
-      registrarCombustible: (tripId, litros, costo) => {
-        dispatch({ type: "REGISTRAR_COMBUSTIBLE", payload: { tripId, litros, costo, fecha: hoy() } })
-        showToast("Carga de combustible registrada.")
-      },
-      registrarMantencion: (data) => {
-        dispatch({ type: "REGISTRAR_MANTENCION", payload: data })
-        showToast("Mantención registrada. El vehículo quedó no disponible.")
-      },
-      cerrarMantencion: (id) => {
-        dispatch({ type: "CERRAR_MANTENCION", payload: { id } })
-        showToast("Mantención cerrada. Vehículo disponible nuevamente.")
-      },
-    }),
-    [state.vehiculos, state.conductores, showToast]
+  const cargar = useCallback(async () => {
+    const recursos = RECURSOS_POR_ROL[rol] ?? []
+    const entradas = await Promise.all(recursos.map(async (recurso) => [recurso, await CARGADORES[recurso]()]))
+    const datos = Object.fromEntries(entradas)
+    const trips = datos.viajes ?? []
+    setState({
+      trips,
+      vehiculos: datos.vehiculos ?? [],
+      conductores: datos.conductores ?? derivarConductores(trips),
+      clientes: datos.clientes ?? derivarClientes(trips),
+      maintenance: datos.mantenciones ?? [],
+      fuelLogs: datos.combustible ?? [],
+    })
+  }, [rol])
+
+  const iniciarCarga = useCallback(() => {
+    setCargando(true)
+    setError(null)
+    return cargar()
+      .catch((e) => setError(e.message))
+      .finally(() => setCargando(false))
+  }, [cargar])
+
+  useEffect(() => {
+    iniciarCarga()
+  }, [iniciarCarga])
+
+  const ejecutar = useCallback(
+    async (operacion, mensaje) => {
+      try {
+        await operacion()
+        await cargar()
+        showToast(mensaje)
+      } catch (e) {
+        showToast(e.message)
+      }
+    },
+    [cargar, showToast]
   )
 
-  return <FleetContext.Provider value={{ ...state, ...actions, toast }}>{children}</FleetContext.Provider>
+  const actions = useMemo(
+    () => ({
+      solicitarViaje: (data) => ejecutar(() => fleetApi.solicitarViaje(data), "Solicitud de viaje enviada."),
+      asignarViaje: (id, patente, conductorId) => {
+        const conductor = stateRef.current.conductores.find((c) => c.id === conductorId)
+        return ejecutar(
+          () => fleetApi.asignarViaje(id, patente, conductorId),
+          `Viaje ${id} asignado a ${patente} / ${conductor?.nombre}.`
+        )
+      },
+      cancelarViaje: (id) => ejecutar(() => fleetApi.cancelarViaje(id), `Viaje ${id} cancelado.`),
+      avanzarViaje: (id, to) => ejecutar(() => fleetApi.avanzarViaje(id, to), "Estado del viaje actualizado."),
+      agregarNovedad: (id, texto) =>
+        ejecutar(() => fleetApi.agregarNovedad(id, texto), "Novedad reportada al supervisor."),
+      actualizarUbicacion: (id, lugar) => {
+        const hora = new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })
+        return ejecutar(
+          () => fleetApi.actualizarUbicacion(id, lugar, hora),
+          "Ubicación actualizada. El cliente ya puede verla."
+        )
+      },
+      registrarCombustible: (tripId, litros, costo) =>
+        ejecutar(() => fleetApi.registrarCombustible(tripId, litros, costo), "Carga de combustible registrada."),
+      registrarMantencion: (data) =>
+        ejecutar(
+          () => fleetApi.registrarMantencion(data),
+          data.fecha > hoyLocal()
+            ? "Mantención programada."
+            : "Mantención registrada. El vehículo quedó no disponible."
+        ),
+      cerrarMantencion: (id) =>
+        ejecutar(() => fleetApi.cerrarMantencion(id), "Mantención cerrada. Vehículo disponible nuevamente."),
+    }),
+    [ejecutar]
+  )
+
+  if (cargando) {
+    return (
+      <div className="p-4 text-secondary" role="status">
+        Cargando datos de la flota…
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="p-4">
+        <Alert variant="danger">{error}</Alert>
+        <Button onClick={iniciarCarga}>Reintentar</Button>
+      </div>
+    )
+  }
+
+  return <FleetContext.Provider value={{ ...state, ...actions, toast, recargar: cargar }}>{children}</FleetContext.Provider>
 }

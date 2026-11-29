@@ -1,4 +1,4 @@
-import { SERVICE_TYPES } from "./constants"
+import { SERVICE_TYPES } from "../data/constants"
 
 export const vehiculosIniciales = [
   {

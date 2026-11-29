@@ -1,8 +1,9 @@
-import { useState } from "react"
-import { Container } from "react-bootstrap"
+import { Alert, Container } from "react-bootstrap"
 import Sidebar from "./components/Sidebar"
 import Topbar from "./components/Topbar"
 import Toast from "./components/Toast"
+import { ROLES } from "./components/roles.jsx"
+import { useAuth } from "./auth/useAuth"
 import { useFleet } from "./context/useFleet"
 import ClienteView from "./views/ClienteView"
 import ConductorView from "./views/ConductorView"
@@ -13,13 +14,12 @@ import AdminView from "./views/AdminView"
 
 function App() {
   const { toast } = useFleet()
-  const [role, setRole] = useState("cliente")
-  const [clienteId, setClienteId] = useState(1)
-  const [conductorId, setConductorId] = useState(1)
+  const { usuario, logout } = useAuth()
+  const role = usuario.rol.toLowerCase()
 
   const vistas = {
-    cliente: <ClienteView clienteId={clienteId} onChangeCliente={setClienteId} />,
-    conductor: <ConductorView conductorId={conductorId} onChangeConductor={setConductorId} />,
+    cliente: <ClienteView clienteId={usuario.clienteId} />,
+    conductor: <ConductorView conductorId={usuario.conductorId} />,
     supervisor: <SupervisorView />,
     jefe: <JefeView />,
     mantenimiento: <MantenimientoView />,
@@ -29,11 +29,11 @@ function App() {
   return (
     <>
       <div className="shell d-flex flex-column flex-lg-row">
-        <Sidebar currentRole={role} onChange={setRole} />
+        <Sidebar currentRole={role} roles={ROLES.filter((r) => r.id === role)} onLogout={logout} />
         <div className="main flex-grow-1">
-          <Topbar />
+          <Topbar usuario={usuario} onLogout={logout} />
           <Container fluid="xl" className="py-4 pb-5">
-            {vistas[role]}
+            {vistas[role] ?? <Alert variant="warning">Tu rol no tiene una vista asignada.</Alert>}
           </Container>
         </div>
       </div>

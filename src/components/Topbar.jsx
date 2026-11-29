@@ -1,6 +1,18 @@
-import { Form, InputGroup } from "react-bootstrap"
+import { Button, Form, InputGroup } from "react-bootstrap"
+import { ROLES } from "./roles.jsx"
 
-function Topbar() {
+const iniciales = (nombre) =>
+  nombre
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((parte) => parte[0])
+    .join("")
+    .toUpperCase()
+
+function Topbar({ usuario, onLogout }) {
+  const rol = usuario ? ROLES.find((r) => r.id === usuario.rol.toLowerCase()) : null
+
   return (
     <header className="bg-white border-bottom px-3 px-lg-4 py-3 d-none d-md-flex align-items-center gap-3">
       <div>
@@ -16,7 +28,20 @@ function Topbar() {
         </InputGroup.Text>
         <Form.Control placeholder="Buscar viaje, patente o cliente..." aria-label="Buscar" disabled />
       </InputGroup>
-      <div className="avatar ms-auto">TR</div>
+      {usuario ? (
+        <div className="ms-auto d-flex align-items-center gap-3">
+          <div className="text-end lh-sm">
+            <div className="fw-semibold small">{usuario.nombre}</div>
+            <small className="text-secondary">{rol?.label ?? usuario.rol}</small>
+          </div>
+          <Button size="sm" variant="outline-secondary" onClick={onLogout}>
+            Cerrar sesión
+          </Button>
+          <div className="avatar">{iniciales(usuario.nombre)}</div>
+        </div>
+      ) : (
+        <div className="avatar ms-auto">TR</div>
+      )}
     </header>
   )
 }

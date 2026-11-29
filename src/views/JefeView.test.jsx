@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import { describe, it, expect } from "vitest"
 import JefeView from "./JefeView"
-import { FleetProvider } from "../context/FleetProvider"
+import { MemoryFleetProvider as FleetProvider } from "../testing/MemoryFleetProvider"
 
 const renderJefe = () =>
   render(
