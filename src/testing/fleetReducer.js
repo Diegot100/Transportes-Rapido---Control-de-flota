@@ -1,4 +1,4 @@
-import { crearViaje, makeId } from "../data/initialData"
+import { crearViaje, makeId } from "./initialData"
 
 const mapBy = (arr, pred, fn) => arr.map((x) => (pred(x) ? fn(x) : x))
 

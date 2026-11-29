@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { describe, it, expect, vi } from "vitest"
 import AdminView from "./AdminView"
 import ConductorView from "./ConductorView"
-import { FleetProvider } from "../context/FleetProvider"
+import { MemoryFleetProvider as FleetProvider } from "../testing/MemoryFleetProvider"
 
 describe("AdminView", () => {
   it("suma el costo y los kilómetros de los viajes activos", () => {

@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, it, expect, vi } from "vitest"
 import ConductorView from "./ConductorView"
-import { FleetProvider } from "../context/FleetProvider"
+import { MemoryFleetProvider as FleetProvider } from "../testing/MemoryFleetProvider"
 
 const renderConductor = (props = {}) =>
   render(

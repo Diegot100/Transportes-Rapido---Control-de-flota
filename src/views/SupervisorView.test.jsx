@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, it, expect } from "vitest"
 import SupervisorView from "./SupervisorView"
-import { FleetProvider } from "../context/FleetProvider"
+import { MemoryFleetProvider as FleetProvider } from "../testing/MemoryFleetProvider"
 
 const renderSupervisor = () =>
   render(

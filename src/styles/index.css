@@ -418,3 +418,44 @@ h1, h2, h3, h4, h5, h6,
   margin-top: 0.6rem;
 }
 .flag .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
+
+.side-logout {
+  margin-top: auto;
+  width: 52px;
+  height: 52px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: #9fb0c6;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+.side-logout svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+}
+.side-logout:hover {
+  background: var(--sidebar-soft);
+  color: #fff;
+}
+
+.login-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: var(--sidebar);
+}
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}

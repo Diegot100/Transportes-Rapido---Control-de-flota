@@ -6,7 +6,7 @@ import {
   mantencionesIniciales,
   vehiculosIniciales,
   viajesIniciales,
-} from "../data/initialData"
+} from "./initialData"
 
 const crearEstado = () => ({
   vehiculos: vehiculosIniciales,

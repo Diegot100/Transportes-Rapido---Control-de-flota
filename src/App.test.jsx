@@ -1,44 +1,77 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, vi } from "vitest"
 import App from "./App"
-import { FleetProvider } from "./context/FleetProvider"
+import { AuthContext } from "./auth/authContext"
+import { MemoryFleetProvider } from "./testing/MemoryFleetProvider"
 
-const renderApp = () =>
+const usuarioDe = (rol, extra = {}) => ({
+  id: 1,
+  username: rol.toLowerCase(),
+  nombre: `Usuario ${rol}`,
+  rol,
+  clienteId: null,
+  conductorId: null,
+  ...extra,
+})
+
+const renderApp = (usuario, logout = vi.fn()) =>
   render(
-    <FleetProvider>
-      <App />
-    </FleetProvider>
+    <AuthContext.Provider value={{ usuario, logout }}>
+      <MemoryFleetProvider>
+        <App />
+      </MemoryFleetProvider>
+    </AuthContext.Provider>
   )
 
 describe("App", () => {
-  it("inicia en el portal del cliente", () => {
-    renderApp()
+  it.each([
+    [usuarioDe("CLIENTE", { clienteId: 1 }), "Portal del cliente"],
+    [usuarioDe("CONDUCTOR", { conductorId: 1 }), "App del conductor"],
+    [usuarioDe("SUPERVISOR"), "Tablero de despacho"],
+    [usuarioDe("JEFE"), "Panorama de flota"],
+    [usuarioDe("MANTENIMIENTO"), "Mantenimiento de flota"],
+    [usuarioDe("ADMIN"), "Reportes de gestión"],
+  ])("muestra solo la vista que corresponde al rol %#", (usuario, titulo) => {
+    renderApp(usuario)
 
-    expect(screen.getByRole("heading", { name: "Portal del cliente" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: titulo })).toBeInTheDocument()
   })
 
-  it("cambia de vista al elegir cada rol en el menú lateral", async () => {
-    const user = userEvent.setup()
-    renderApp()
-    const rutas = [
-      ["Conductor", "App del conductor"],
-      ["Supervisor de ruta", "Tablero de despacho"],
-      ["Jefe de flota", "Panorama de flota"],
-      ["Mantenimiento", "Mantenimiento de flota"],
-      ["Administrador", "Reportes de gestión"],
-      ["Cliente", "Portal del cliente"],
-    ]
+  it("no ofrece cambiar a otros roles", () => {
+    renderApp(usuarioDe("SUPERVISOR"))
 
-    for (const [boton, titulo] of rutas) {
-      await user.click(screen.getByRole("button", { name: boton }))
-      expect(screen.getByRole("heading", { name: titulo })).toBeInTheDocument()
-    }
+    expect(screen.getByRole("button", { name: "Supervisor de ruta" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Administrador" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Cliente" })).not.toBeInTheDocument()
+  })
+
+  it("muestra el nombre y el rol de quien inició sesión", () => {
+    renderApp(usuarioDe("JEFE", { nombre: "Camila Díaz" }))
+
+    expect(screen.getByText("Camila Díaz")).toBeInTheDocument()
+    expect(screen.getAllByText("Jefe de flota").length).toBeGreaterThan(0)
+  })
+
+  it("cierra la sesión desde el botón de la barra superior", async () => {
+    const user = userEvent.setup()
+    const logout = vi.fn()
+    renderApp(usuarioDe("ADMIN"), logout)
+
+    await user.click(screen.getByText("Cerrar sesión"))
+
+    expect(logout).toHaveBeenCalledTimes(1)
+  })
+
+  it("el cliente no puede elegir ver como otro cliente", () => {
+    renderApp(usuarioDe("CLIENTE", { clienteId: 1 }))
+
+    expect(screen.queryByRole("combobox", { name: "Cliente" })).not.toBeInTheDocument()
   })
 
   it("muestra un aviso al solicitar un viaje", async () => {
     const user = userEvent.setup()
-    renderApp()
+    renderApp(usuarioDe("CLIENTE", { clienteId: 1 }))
 
     await user.type(screen.getByLabelText(/Origen/), "Santiago")
     await user.type(screen.getByLabelText(/Destino/), "Concepción")
@@ -48,14 +81,10 @@ describe("App", () => {
     expect(await screen.findByText("Solicitud de viaje enviada.")).toBeVisible()
   })
 
-  it("el supervisor asigna un viaje y el conductor lo ve en su app", async () => {
-    const user = userEvent.setup()
-    renderApp()
+  it("el conductor solo ve sus propios viajes", () => {
+    renderApp(usuarioDe("CONDUCTOR", { conductorId: 1 }))
 
-    await user.click(screen.getByRole("button", { name: "Supervisor de ruta" }))
-    await user.click(screen.getByRole("button", { name: "Asignar" }))
-    await user.click(screen.getByRole("button", { name: "Conductor" }))
-
-    expect(screen.getAllByRole("button", { name: "Iniciar viaje (marcar en tránsito)" })).toHaveLength(2)
+    expect(screen.getAllByRole("button", { name: "Iniciar viaje (marcar en tránsito)" })).toHaveLength(1)
+    expect(screen.queryByRole("combobox", { name: "Conductor" })).not.toBeInTheDocument()
   })
 })
