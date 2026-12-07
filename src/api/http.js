@@ -31,7 +31,7 @@ function renovarSesion() {
     renovacionEnCurso = (async () => {
       const sesion = sessionStore.leer()
       if (!sesion?.refreshToken) throw new ApiError(401, "Sesión expirada")
-      const res = await conectar(`${API_URL}/api/auth/refresh`, {
+      const res = await conectar(`${API_URL}/api/acceso/refresh`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ refreshToken: sesion.refreshToken }),
