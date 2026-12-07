@@ -10,7 +10,7 @@ const RECURSOS_POR_ROL = {
   supervisor: ["viajes", "vehiculos", "conductores", "clientes"],
   jefe: ["viajes", "vehiculos", "conductores", "mantenciones"],
   mantenimiento: ["vehiculos", "mantenciones"],
-  admin: ["viajes", "vehiculos", "conductores", "clientes", "mantenciones", "combustible"],
+  admin: ["viajes", "vehiculos", "conductores", "clientes", "mantenciones", "combustible", "servicios"],
 }
 
 const CARGADORES = {
@@ -20,12 +20,14 @@ const CARGADORES = {
   clientes: () => fleetApi.listarClientes(),
   mantenciones: () => fleetApi.listarMantenciones(),
   combustible: () => fleetApi.listarCombustible(),
+  servicios: () => fleetApi.listarServicios(),
 }
 
 const ESTADO_VACIO = {
   vehiculos: [],
   conductores: [],
   clientes: [],
+  servicios: [],
   trips: [],
   maintenance: [],
   fuelLogs: [],
@@ -72,6 +74,7 @@ export function FleetProvider({ children }) {
       vehiculos: datos.vehiculos ?? [],
       conductores: datos.conductores ?? derivarConductores(trips),
       clientes: datos.clientes ?? derivarClientes(trips),
+      servicios: datos.servicios ?? [],
       maintenance: datos.mantenciones ?? [],
       fuelLogs: datos.combustible ?? [],
     })
@@ -95,8 +98,10 @@ export function FleetProvider({ children }) {
         await operacion()
         await cargar()
         showToast(mensaje)
+        return true
       } catch (e) {
         showToast(e.message)
+        return false
       }
     },
     [cargar, showToast]
@@ -104,7 +109,33 @@ export function FleetProvider({ children }) {
 
   const actions = useMemo(
     () => ({
+      // Clientes
+      crearCliente: (data) => ejecutar(() => fleetApi.crearCliente(data), "Cliente creado."),
+      actualizarCliente: (id, data) => ejecutar(() => fleetApi.actualizarCliente(id, data), "Cliente actualizado."),
+      eliminarCliente: (id) => ejecutar(() => fleetApi.eliminarCliente(id), "Cliente eliminado."),
+
+      // Conductores
+      crearConductor: (data) => ejecutar(() => fleetApi.crearConductor(data), "Conductor creado."),
+      actualizarConductor: (id, data) =>
+        ejecutar(() => fleetApi.actualizarConductor(id, data), "Conductor actualizado."),
+      eliminarConductor: (id) => ejecutar(() => fleetApi.eliminarConductor(id), "Conductor eliminado."),
+
+      // Vehículos
+      crearVehiculo: (data) => ejecutar(() => fleetApi.crearVehiculo(data), "Vehículo registrado."),
+      actualizarVehiculo: (patente, data) =>
+        ejecutar(() => fleetApi.actualizarVehiculo(patente, data), "Vehículo actualizado."),
+      eliminarVehiculo: (patente) => ejecutar(() => fleetApi.eliminarVehiculo(patente), "Vehículo eliminado."),
+
+      // Servicios
+      crearServicio: (data) => ejecutar(() => fleetApi.crearServicio(data), "Servicio creado."),
+      actualizarServicio: (codigo, data) =>
+        ejecutar(() => fleetApi.actualizarServicio(codigo, data), "Servicio actualizado."),
+      eliminarServicio: (codigo) => ejecutar(() => fleetApi.eliminarServicio(codigo), "Servicio eliminado."),
+
+      // Viajes
       solicitarViaje: (data) => ejecutar(() => fleetApi.solicitarViaje(data), "Solicitud de viaje enviada."),
+      actualizarViaje: (id, data) => ejecutar(() => fleetApi.actualizarViaje(id, data), "Viaje actualizado."),
+      eliminarViaje: (id) => ejecutar(() => fleetApi.eliminarViaje(id), "Viaje eliminado."),
       asignarViaje: (id, patente, conductorId) => {
         const conductor = stateRef.current.conductores.find((c) => c.id === conductorId)
         return ejecutar(
@@ -123,8 +154,16 @@ export function FleetProvider({ children }) {
           "Ubicación actualizada. El cliente ya puede verla."
         )
       },
+
+      // Combustible
       registrarCombustible: (tripId, litros, costo) =>
         ejecutar(() => fleetApi.registrarCombustible(tripId, litros, costo), "Carga de combustible registrada."),
+      actualizarCombustible: (id, data) =>
+        ejecutar(() => fleetApi.actualizarCombustible(id, data), "Carga de combustible actualizada."),
+      eliminarCombustible: (id) =>
+        ejecutar(() => fleetApi.eliminarCombustible(id), "Carga de combustible eliminada."),
+
+      // Mantenciones
       registrarMantencion: (data) =>
         ejecutar(
           () => fleetApi.registrarMantencion(data),
@@ -132,6 +171,11 @@ export function FleetProvider({ children }) {
             ? "Mantención programada."
             : "Mantención registrada. El vehículo quedó no disponible."
         ),
+      actualizarMantencion: (id, data) =>
+        ejecutar(() => fleetApi.actualizarMantencion(id, data), "Mantención actualizada."),
+      eliminarMantencion: (id) => ejecutar(() => fleetApi.eliminarMantencion(id), "Mantención eliminada."),
+      iniciarMantencion: (id) =>
+        ejecutar(() => fleetApi.iniciarMantencion(id), "Mantención iniciada."),
       cerrarMantencion: (id) =>
         ejecutar(() => fleetApi.cerrarMantencion(id), "Mantención cerrada. Vehículo disponible nuevamente."),
     }),
