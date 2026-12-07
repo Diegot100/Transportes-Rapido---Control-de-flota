@@ -25,7 +25,7 @@ export function validar(valores = {}, campos = []) {
     const valor = valores[nombre]
 
     if (tipo === "checkbox") {
-      if (requerido && !Boolean(valor)) {
+      if (requerido && !valor) {
         errores[nombre] = `Debes marcar ${etiqueta.toLowerCase()}.`
       }
       continue
