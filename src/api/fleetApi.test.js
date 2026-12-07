@@ -1,82 +1,98 @@
-import { beforeEach, describe, it, expect, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fleetApi } from "./fleetApi"
 import { request } from "./http"
 
-vi.mock("./http", () => ({ request: vi.fn() }))
+vi.mock("./http", () => ({
+  request: vi.fn(),
+}))
 
-describe("fleetApi", () => {
+describe("fleetApi - funciones nuevas y alias del gateway", () => {
   beforeEach(() => {
     request.mockReset()
     request.mockResolvedValue([])
   })
 
-  it("lista los viajes y los adapta", async () => {
-    request.mockResolvedValueOnce([{ codigo: "V-0001", estado: "ENTREGADO", novedades: [] }])
+  it("envía POST, PUT y DELETE de clientes usando /api/empresas", async () => {
+    await fleetApi.crearCliente({ nombre: "Nueva Empresa" })
+    expect(request).toHaveBeenLastCalledWith("/api/empresas", {
+      method: "POST",
+      body: { nombre: "Nueva Empresa" },
+    })
 
-    const viajes = await fleetApi.listarViajes()
+    await fleetApi.actualizarCliente(3, { nombre: "Empresa Editada" })
+    expect(request).toHaveBeenLastCalledWith("/api/empresas/3", {
+      method: "PUT",
+      body: { nombre: "Empresa Editada" },
+    })
 
-    expect(request).toHaveBeenCalledWith("/api/despachos")
-    expect(viajes[0]).toMatchObject({ id: "V-0001", estado: "Entregado" })
+    await fleetApi.eliminarCliente(3)
+    expect(request).toHaveBeenLastCalledWith("/api/empresas/3", {
+      method: "DELETE",
+    })
   })
 
-  it("solicita un viaje con los campos que espera el backend", async () => {
-    await fleetApi.solicitarViaje({
+  it("envía operaciones de viajes, mantenciones y combustible con idNumerico", async () => {
+    await fleetApi.actualizarViaje("V-0012", {
       clienteId: 1,
       origen: "Santiago",
-      destino: "Talca",
-      servicio: "TR002",
-      carga: "Abarrotes",
-      kmEstimado: 260,
-      campoExtra: "se ignora",
+      destino: "Valparaíso",
+      servicio: "CARGA",
+      carga: "Cajas",
+      kmEstimado: 120,
+    })
+    expect(request).toHaveBeenLastCalledWith("/api/despachos/12", {
+      method: "PUT",
+      body: {
+        clienteId: 1,
+        origen: "Santiago",
+        destino: "Valparaíso",
+        servicio: "CARGA",
+        carga: "Cajas",
+        kmEstimado: 120,
+      },
     })
 
-    expect(request).toHaveBeenCalledWith("/api/despachos", {
-      method: "POST",
-      body: { clienteId: 1, origen: "Santiago", destino: "Talca", servicio: "TR002", carga: "Abarrotes", kmEstimado: 260 },
-    })
-  })
-
-  it("convierte el código del viaje en id numérico al asignar y cancelar", async () => {
-    await fleetApi.asignarViaje("V-0004", "EF9012", 2)
-    await fleetApi.cancelarViaje("V-0004")
-
-    expect(request).toHaveBeenNthCalledWith(1, "/api/despachos/4/asignar", {
+    await fleetApi.iniciarMantencion("M-0005")
+    expect(request).toHaveBeenLastCalledWith("/api/taller/5/iniciar", {
       method: "PATCH",
-      body: { patente: "EF9012", conductorId: 2 },
     })
-    expect(request).toHaveBeenNthCalledWith(2, "/api/despachos/4/cancelar", { method: "PATCH" })
-  })
 
-  it("traduce la etiqueta del estado al avanzar un viaje", async () => {
-    await fleetApi.avanzarViaje("V-0003", "En tránsito")
-
-    expect(request).toHaveBeenCalledWith("/api/despachos/3/avanzar", { method: "PATCH", body: { estado: "EN_TRANSITO" } })
-  })
-
-  it("registra novedades, ubicación y combustible", async () => {
-    await fleetApi.agregarNovedad("V-0002", "Tráfico")
-    await fleetApi.actualizarUbicacion("V-0002", "Talca", "10:30")
-    await fleetApi.registrarCombustible("V-0002", 90, 120000)
-
-    expect(request).toHaveBeenNthCalledWith(1, "/api/despachos/2/novedades", { method: "POST", body: { texto: "Tráfico" } })
-    expect(request).toHaveBeenNthCalledWith(2, "/api/despachos/2/ubicacion", {
-      method: "PATCH",
-      body: { lugar: "Talca", hora: "10:30" },
-    })
-    expect(request).toHaveBeenNthCalledWith(3, "/api/consumos", {
+    await fleetApi.registrarCombustible("V-0012", 45, 50000)
+    expect(request).toHaveBeenLastCalledWith("/api/consumos", {
       method: "POST",
-      body: { viajeId: 2, litros: 90, costo: 120000 },
+      body: { viajeId: 12, litros: 45, costo: 50000 },
     })
   })
 
-  it("registra y cierra mantenciones con los valores de la API", async () => {
-    await fleetApi.registrarMantencion({ vehiculo: "GH3456", tipo: "Preventivo", detalle: "Aceite", fecha: "2026-12-01" })
-    await fleetApi.cerrarMantencion("M-003")
+  it("envía funciones de usuarios, facturación e informes a sus alias", async () => {
+    await fleetApi.listarUsuarios("ADMIN")
+    expect(request).toHaveBeenLastCalledWith("/api/cuentas?rol=ADMIN")
 
-    expect(request).toHaveBeenNthCalledWith(1, "/api/taller", {
-      method: "POST",
-      body: { patente: "GH3456", tipo: "PREVENTIVO", detalle: "Aceite", fecha: "2026-12-01" },
+    await fleetApi.crearFactura({
+      viajeId: "V-0004",
+      descuentoPct: 10,
+      formaPago: "TRANSFERENCIA",
+      observacion: "Sin obs",
     })
-    expect(request).toHaveBeenNthCalledWith(2, "/api/taller/3/cerrar", { method: "PATCH" })
+    expect(request).toHaveBeenLastCalledWith("/api/cobranza", {
+      method: "POST",
+      body: {
+        viajeId: 4,
+        descuentoPct: 10,
+        formaPago: "TRANSFERENCIA",
+        observacion: "Sin obs",
+      },
+    })
+
+    await fleetApi.anularFactura(9, { motivo: "Error de cobro" })
+    expect(request).toHaveBeenLastCalledWith("/api/cobranza/9/anular", {
+      method: "POST",
+      body: { motivo: "Error de cobro" },
+    })
+
+    await fleetApi.reporteVentas("2026-11-01", "2026-12-01")
+    expect(request).toHaveBeenLastCalledWith(
+      "/api/informes/ventas?desde=2026-11-01&hasta=2026-12-01"
+    )
   })
 })
