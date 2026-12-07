@@ -49,8 +49,8 @@ describe("AdminView - pestaña Usuarios", () => {
     const user = userEvent.setup()
     await abrirPestanaUsuarios(user)
 
-    expect(screen.getByText("admin")).toBeInTheDocument()
-    expect(screen.getByText("Héctor Rojas")).toBeInTheDocument()
+    expect(within(screen.getByText("hector").closest("table")).getByText("admin")).toBeInTheDocument()
+    expect(within(screen.getByText("hector").closest("tr")).getByText("Héctor Rojas")).toBeInTheDocument()
     expect(fleetApi.listarUsuarios).toHaveBeenCalled()
   })
 
