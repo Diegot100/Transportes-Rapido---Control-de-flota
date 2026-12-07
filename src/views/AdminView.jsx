@@ -16,8 +16,8 @@ const ROLES_USUARIO = [
   { valor: "ADMIN", etiqueta: "Administrador" },
   { valor: "JEFE", etiqueta: "Jefe" },
   { valor: "SUPERVISOR", etiqueta: "Supervisor" },
-  { valor: "MANTENCION", etiqueta: "Mantención" },
-  { valor: "CHOFER", etiqueta: "Chofer" },
+  { valor: "MANTENIMIENTO", etiqueta: "Mantenimiento" },
+  { valor: "CONDUCTOR", etiqueta: "Conductor" },
   { valor: "CLIENTE", etiqueta: "Cliente" },
 ]
 

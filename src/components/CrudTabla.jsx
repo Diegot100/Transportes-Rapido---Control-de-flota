@@ -89,7 +89,7 @@ export default function CrudTabla({
   const handleSubmit = async (evento) => {
     evento.preventDefault()
     const camposActivos = campos.filter((c) => (typeof c.visible === "function" ? c.visible(valores) : true))
-    const nuevosErrores = validar(valores, camposActivos)
+    const nuevosErrores = validar(valores, camposActivos, filaEditando)
     if (Object.keys(nuevosErrores).length > 0) {
       setErrores(nuevosErrores)
       return

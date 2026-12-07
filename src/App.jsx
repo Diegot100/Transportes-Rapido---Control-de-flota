@@ -5,7 +5,7 @@ import Topbar from "./components/Topbar"
 import Toast from "./components/Toast"
 import { ROLES } from "./components/roles.jsx"
 import { useAuth } from "./auth/useAuth"
-import { rutaDeVista, vistaDeRuta, vistasPermitidas } from "./auth/permisos"
+import { rutaDeVista, vistaDeRuta, vistasMenu } from "./auth/permisos"
 import { useFleet } from "./context/useFleet"
 
 function App() {
@@ -14,7 +14,7 @@ function App() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
 
-  const vistas = vistasPermitidas(usuario.rol)
+  const vistas = vistasMenu(usuario.rol)
   const roles = ROLES.filter((r) => vistas.some((v) => v.rol === r.id))
 
   return (
