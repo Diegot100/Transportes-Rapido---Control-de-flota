@@ -6,7 +6,7 @@ const esNumeroInvalido = (valor) => {
   return Number.isNaN(num) || !Number.isFinite(num)
 }
 
-export function validar(valores = {}, campos = []) {
+export function validar(valores = {}, campos = [], filaActual = null) {
   const errores = {}
 
   for (const campo of campos) {
@@ -61,7 +61,7 @@ export function validar(valores = {}, campos = []) {
         }
       }
       if (typeof validarCampo === "function") {
-        const msg = validarCampo(valor, valores)
+        const msg = validarCampo(valor, valores, filaActual)
         if (msg) errores[nombre] = msg
       }
       continue
@@ -77,7 +77,7 @@ export function validar(valores = {}, campos = []) {
 
     if (limpio === "") {
       if (typeof validarCampo === "function") {
-        const msg = validarCampo(valor, valores)
+        const msg = validarCampo(valor, valores, filaActual)
         if (msg) errores[nombre] = msg
       }
       continue
@@ -102,7 +102,7 @@ export function validar(valores = {}, campos = []) {
     }
 
     if (typeof validarCampo === "function") {
-      const msg = validarCampo(valor, valores)
+      const msg = validarCampo(valor, valores, filaActual)
       if (msg) errores[nombre] = msg
     }
   }
