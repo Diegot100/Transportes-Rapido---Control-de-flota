@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { puedeAcceder, rutaDeVista, rutaInicial, vistaDeRuta, vistasPermitidas } from "./permisos"
+import { puedeAcceder, rutaDeVista, rutaInicial, vistaDeRuta, vistasMenu, vistasPermitidas } from "./permisos"
 
 describe("permisos por rol", () => {
   it("cada rol operativo solo accede a su propia vista", () => {
@@ -43,5 +43,24 @@ describe("permisos por rol", () => {
     expect(vistaDeRuta("/supervisor")).toBe("supervisor")
     expect(vistaDeRuta("/supervisor/detalle")).toBe("supervisor")
     expect(vistaDeRuta("/sin-permiso")).toBeUndefined()
+  })
+})
+
+describe("vistasMenu", () => {
+  it("incluye facturación y reportes para JEFE y ADMIN", () => {
+    expect(vistasMenu("JEFE").map((v) => v.rol)).toEqual(["jefe", "facturacion", "reportes"])
+    expect(vistasMenu("ADMIN").map((v) => v.rol)).toEqual([
+      "supervisor",
+      "jefe",
+      "mantenimiento",
+      "admin",
+      "facturacion",
+      "reportes",
+    ])
+  })
+
+  it("no muestra facturación ni reportes a otros roles", () => {
+    expect(vistasMenu("CLIENTE").map((v) => v.rol)).toEqual(["cliente"])
+    expect(vistasMenu("SUPERVISOR").map((v) => v.rol)).toEqual(["supervisor"])
   })
 })
