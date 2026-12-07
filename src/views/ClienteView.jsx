@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Alert, Button, Card, Col, Form, Row, Table } from "react-bootstrap"
 import { useFleet } from "../context/useFleet"
+import { fleetApi } from "../api/fleetApi"
 import RoleHead from "../components/RoleHead"
 import Badge from "../components/Badge"
 import { ESTADO_INFO, ESTADO_ORDEN, SERVICE_TYPES } from "../data/constants"
@@ -13,6 +14,7 @@ function ClienteView({ clienteId, onChangeCliente }) {
   const { clientes, trips, solicitarViaje } = useFleet()
   const [form, setForm] = useState(FORM_VACIO)
   const [faltantes, setFaltantes] = useState([])
+  const [misFacturas, setMisFacturas] = useState([])
 
   const km = useMemo(
     () => (form.origen.trim() || form.destino.trim() ? estimarKm(form.origen, form.destino) : ""),
@@ -22,6 +24,26 @@ function ClienteView({ clienteId, onChangeCliente }) {
   const costoEstimado = servicio ? servicio.base + servicio.km * (Number(km) || 0) : 0
 
   const misViajes = trips.filter((t) => t.clienteId === clienteId).sort((a, b) => b.id.localeCompare(a.id))
+
+  useEffect(() => {
+    let activo = true
+    fleetApi
+      .listarFacturas()
+      .then((data) => {
+        if (!activo) return
+        const lista = Array.isArray(data) ? data : []
+        const filtradas = clienteId
+          ? lista.filter((f) => f.clienteId === undefined || f.clienteId === null || Number(f.clienteId) === Number(clienteId))
+          : lista
+        setMisFacturas(filtradas)
+      })
+      .catch(() => {
+        if (activo) setMisFacturas([])
+      })
+    return () => {
+      activo = false
+    }
+  }, [clienteId])
 
   const set = (name) => (e) => setForm((f) => ({ ...f, [name]: e.target.value }))
   const invalido = (name) => faltantes.some((f) => f.name === name)
@@ -57,22 +79,22 @@ function ClienteView({ clienteId, onChangeCliente }) {
         description="Solicita un viaje y sigue el estado de tu carga. Solo ves la información de tus propios viajes."
       >
         {onChangeCliente && (
-        <div className="d-flex align-items-center gap-2 small text-secondary">
-          <span>Viendo como</span>
-          <Form.Select
-            size="sm"
-            className="w-auto"
-            aria-label="Cliente"
-            value={clienteId}
-            onChange={(e) => onChangeCliente(Number(e.target.value))}
-          >
-            {clientes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
-              </option>
-            ))}
-          </Form.Select>
-        </div>
+          <div className="d-flex align-items-center gap-2 small text-secondary">
+            <span>Viendo como</span>
+            <Form.Select
+              size="sm"
+              className="w-auto"
+              aria-label="Cliente"
+              value={clienteId}
+              onChange={(e) => onChangeCliente(Number(e.target.value))}
+            >
+              {clientes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                </option>
+              ))}
+            </Form.Select>
+          </div>
         )}
       </RoleHead>
 
@@ -223,6 +245,44 @@ function ClienteView({ clienteId, onChangeCliente }) {
           ))}
         </Row>
       )}
+
+      <h3 className="section-title">Mis facturas</h3>
+      <Card>
+        <Card.Body>
+          {misFacturas.length === 0 ? (
+            <div className="empty">Aún no tienes facturas registradas.</div>
+          ) : (
+            <Table responsive hover size="sm" className="align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Folio / ID</th>
+                  <th>Viaje</th>
+                  <th>Total</th>
+                  <th>Estado</th>
+                  <th>Fecha</th>
+                </tr>
+              </thead>
+              <tbody>
+                {misFacturas.map((fac, idx) => {
+                  const idFac = fac.id ?? fac.numero ?? idx
+                  const estado = fac.estado ?? "EMITIDA"
+                  return (
+                    <tr key={idFac}>
+                      <td>{fac.folio ?? idFac}</td>
+                      <td>{fac.viajeCodigo ?? fac.viajeId ?? "—"}</td>
+                      <td>{fmtCLP(fac.total ?? fac.montoTotal ?? fac.monto ?? 0)}</td>
+                      <td>
+                        <Badge clase={estado === "ANULADA" ? "b-cancelado" : "b-disponible"}>{estado}</Badge>
+                      </td>
+                      <td>{fac.fecha ?? fac.fechaEmision ?? "—"}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </Table>
+          )}
+        </Card.Body>
+      </Card>
     </>
   )
 }

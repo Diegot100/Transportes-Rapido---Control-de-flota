@@ -46,6 +46,29 @@ export const ROLES = [
     ),
   },
   {
+    id: "facturacion",
+    label: "Facturación",
+    icon: (
+      <>
+        <rect x="4" y="3" width="16" height="18" rx="2" />
+        <line x1="8" y1="8" x2="16" y2="8" />
+        <line x1="8" y1="12" x2="16" y2="12" />
+        <line x1="8" y1="16" x2="12" y2="16" />
+      </>
+    ),
+  },
+  {
+    id: "reportes",
+    label: "Reportes",
+    icon: (
+      <>
+        <line x1="6" y1="20" x2="6" y2="11" />
+        <line x1="12" y1="20" x2="12" y2="5" />
+        <line x1="18" y1="20" x2="18" y2="14" />
+      </>
+    ),
+  },
+  {
     id: "mantenimiento",
     label: "Mantenimiento",
     icon: <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2-2 2.5-2.5z" />,

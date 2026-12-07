@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom"
 import { useAuth } from "./auth/useAuth"
-import { VISTAS, rutaInicial } from "./auth/permisos"
+import { VISTAS, VISTAS_EXTRA, rutaInicial } from "./auth/permisos"
 import RutaProtegida from "./auth/RutaProtegida"
 import App from "./App"
 import { FleetProvider } from "./context/FleetProvider"
@@ -9,6 +9,8 @@ import ClienteView from "./views/ClienteView"
 import ConductorView from "./views/ConductorView"
 import SupervisorView from "./views/SupervisorView"
 import JefeView from "./views/JefeView"
+import FacturacionView from "./views/FacturacionView"
+import ReportesView from "./views/ReportesView"
 import MantenimientoView from "./views/MantenimientoView"
 import AdminView from "./views/AdminView"
 import SinPermisoView from "./views/SinPermisoView"
@@ -46,6 +48,8 @@ const ELEMENTOS = {
   conductor: <VistaConductor />,
   supervisor: <SupervisorView />,
   jefe: <JefeView />,
+  facturacion: <FacturacionView />,
+  reportes: <ReportesView />,
   mantenimiento: <MantenimientoView />,
   admin: <AdminView />,
 }
@@ -69,7 +73,7 @@ function Root() {
       />
       <Route element={<LayoutProtegido />}>
         <Route index element={<Inicio />} />
-        {VISTAS.map((vista) => (
+        {[...VISTAS, ...VISTAS_EXTRA].map((vista) => (
           <Route
             key={vista.rol}
             path={vista.ruta}
