@@ -1,6 +1,7 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Button, Card, Col, Modal, Form, Row, Tab, Tabs, Table } from "react-bootstrap"
 import { useFleet } from "../context/useFleet"
+import { fleetApi } from "../api/fleetApi"
 import RoleHead from "../components/RoleHead"
 import Badge from "../components/Badge"
 import CrudTabla from "../components/CrudTabla"
@@ -9,13 +10,23 @@ import { fmtCLP, fmtNum } from "../utils/format"
 
 const KM_POR_LITRO = 3.2
 const PATRON_ALFANUM = /^[A-Za-z0-9]+$/
+const PATRON_USERNAME = /^[A-Za-z0-9._-]+$/
+
+const ROLES_USUARIO = [
+  { valor: "ADMIN", etiqueta: "Administrador" },
+  { valor: "JEFE", etiqueta: "Jefe" },
+  { valor: "SUPERVISOR", etiqueta: "Supervisor" },
+  { valor: "MANTENCION", etiqueta: "Mantención" },
+  { valor: "CHOFER", etiqueta: "Chofer" },
+  { valor: "CLIENTE", etiqueta: "Cliente" },
+]
 
 function AdminView() {
   const {
     trips,
-    vehiculos,
     conductores,
     clientes,
+    vehiculos,
     servicios,
     fuelLogs,
     crearCliente,
@@ -34,9 +45,24 @@ function AdminView() {
     eliminarCombustible,
   } = useFleet()
 
+  const [usuarios, setUsuarios] = useState([])
+  const [filtroRol, setFiltroRol] = useState("")
   const [combEditando, setCombEditando] = useState(null)
   const [combForm, setCombForm] = useState({ viajeId: "", litros: "", costo: "", fecha: "" })
   const [combAEliminar, setCombAEliminar] = useState(null)
+
+  const cargarUsuarios = async (rolActual = filtroRol) => {
+    try {
+      const data = await fleetApi.listarUsuarios(rolActual || undefined)
+      setUsuarios(Array.isArray(data) ? data : [])
+    } catch {
+      setUsuarios([])
+    }
+  }
+
+  useEffect(() => {
+    cargarUsuarios(filtroRol)
+  }, [filtroRol])
 
   const activos = trips.filter((t) => t.estado !== "Cancelado")
   const costoTotal = activos.reduce((s, t) => s + t.costo, 0)
@@ -173,6 +199,119 @@ function AdminView() {
     { clave: "tarifaBase", etiqueta: "Tarifa base", render: (s) => fmtCLP(s.tarifaBase) },
     { clave: "tarifaKm", etiqueta: "Tarifa/km", render: (s) => fmtCLP(s.tarifaKm) },
   ]
+
+  const camposUsuario = [
+    {
+      nombre: "username",
+      etiqueta: "Usuario",
+      tipo: "text",
+      requerido: true,
+      min: 3,
+      max: 40,
+      patron: PATRON_USERNAME,
+      mensajePatron: "El usuario solo puede contener letras, números, puntos, guiones o guion bajo.",
+    },
+    {
+      nombre: "nombre",
+      etiqueta: "Nombre completo",
+      tipo: "text",
+      requerido: true,
+      max: 100,
+      autoComplete: "name",
+    },
+    {
+      nombre: "password",
+      etiqueta: "Contraseña",
+      tipo: "password",
+      min: 4,
+      max: 100,
+      autoComplete: "new-password",
+      validarCampo: (val, _vals, filaActual) =>
+        !filaActual && !String(val || "").trim() ? "La contraseña es obligatoria al crear un usuario." : null,
+    },
+    {
+      nombre: "rol",
+      etiqueta: "Rol",
+      tipo: "select",
+      requerido: true,
+      opciones: ROLES_USUARIO,
+    },
+    {
+      nombre: "clienteId",
+      etiqueta: "Cliente asociado (opcional)",
+      tipo: "select",
+      opciones: [
+        { valor: "", etiqueta: "Sin cliente" },
+        ...clientes.map((c) => ({ valor: String(c.id), etiqueta: c.nombre })),
+      ],
+    },
+    {
+      nombre: "conductorId",
+      etiqueta: "Conductor asociado (opcional)",
+      tipo: "select",
+      opciones: [
+        { valor: "", etiqueta: "Sin conductor" },
+        ...conductores.map((c) => ({ valor: String(c.id), etiqueta: c.nombre })),
+      ],
+    },
+    {
+      nombre: "activo",
+      etiqueta: "Estado de cuenta",
+      tipo: "select",
+      requerido: true,
+      opciones: [
+        { valor: "true", etiqueta: "Activo" },
+        { valor: "false", etiqueta: "Inactivo" },
+      ],
+    },
+  ]
+
+  const colsUsuario = [
+    { clave: "username", etiqueta: "Usuario" },
+    { clave: "nombre", etiqueta: "Nombre" },
+    { clave: "rol", etiqueta: "Rol", render: (u) => <Badge clase="b-disponible">{u.rol}</Badge> },
+    {
+      clave: "activo",
+      etiqueta: "Estado",
+      render: (u) => (
+        <Badge clase={u.activo === false ? "b-mantenimiento" : "b-disponible"}>
+          {u.activo === false ? "Inactivo" : "Activo"}
+        </Badge>
+      ),
+    },
+  ]
+
+  const normalizarPayloadUsuario = (vals, filaActual = null) => {
+    const payload = {
+      username: String(vals.username ?? "").trim(),
+      nombre: String(vals.nombre ?? "").trim(),
+      rol: vals.rol,
+      clienteId: vals.clienteId ? Number(vals.clienteId) : null,
+      conductorId: vals.conductorId ? Number(vals.conductorId) : null,
+      activo: vals.activo === false || vals.activo === "false" ? false : true,
+    }
+    if (String(vals.password ?? "").trim()) {
+      payload.password = String(vals.password)
+    } else if (!filaActual) {
+      payload.password = ""
+    }
+    return payload
+  }
+
+  const handleCrearUsuario = async (vals) => {
+    await fleetApi.crearUsuario(normalizarPayloadUsuario(vals))
+    await cargarUsuarios()
+  }
+
+  const handleEditarUsuario = async (fila, vals) => {
+    await fleetApi.actualizarUsuario(fila.id, normalizarPayloadUsuario(vals, fila))
+    await cargarUsuarios()
+  }
+
+  const handleEliminarUsuario = async (fila) => {
+    await fleetApi.eliminarUsuario(fila.id)
+    await cargarUsuarios()
+  }
 
   const abrirEditarComb = (f) => {
     setCombEditando(f)
@@ -431,6 +570,35 @@ function AdminView() {
             onCrear={crearServicio}
             onEditar={(fila, vals) => actualizarServicio(fila.codigo, vals)}
             onEliminar={(fila) => eliminarServicio(fila.codigo)}
+          />
+        </Tab>
+
+        <Tab eventKey="usuarios" title="Usuarios">
+          <div className="d-flex justify-content-end mb-3">
+            <Form.Select
+              size="sm"
+              style={{ maxWidth: 240 }}
+              aria-label="Filtrar usuarios por rol"
+              value={filtroRol}
+              onChange={(e) => setFiltroRol(e.target.value)}
+            >
+              <option value="">Todos los roles</option>
+              {ROLES_USUARIO.map((r) => (
+                <option key={r.valor} value={r.valor}>
+                  {r.etiqueta}
+                </option>
+              ))}
+            </Form.Select>
+          </div>
+          <CrudTabla
+            titulo="Usuarios"
+            columnas={colsUsuario}
+            filas={usuarios}
+            campos={camposUsuario}
+            idDe={(u) => u.id}
+            onCrear={handleCrearUsuario}
+            onEditar={handleEditarUsuario}
+            onEliminar={handleEliminarUsuario}
           />
         </Tab>
       </Tabs>
