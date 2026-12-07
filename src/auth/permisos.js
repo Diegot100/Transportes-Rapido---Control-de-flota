@@ -16,6 +16,9 @@ const TODAS_LAS_VISTAS = [...VISTAS, ...VISTAS_EXTRA]
 
 export const vistasPermitidas = (rol) => VISTAS.filter((v) => v.permitidos.includes(rol))
 
+// Vistas que se muestran en el menú lateral: las principales y las extra (facturación, reportes).
+export const vistasMenu = (rol) => TODAS_LAS_VISTAS.filter((v) => v.permitidos.includes(rol))
+
 export const puedeAcceder = (rol, ruta) => TODAS_LAS_VISTAS.some((v) => v.ruta === ruta && v.permitidos.includes(rol))
 
 export const rutaInicial = (rol) =>
