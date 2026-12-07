@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Alert, Button, Card, Col, Form, Modal, Row, Table } from "react-bootstrap"
-import { useFleet } from "../context/useFleet"
 import { fleetApi } from "../api/fleetApi"
+import { useFleet } from "../context/useFleet"
 import RoleHead from "../components/RoleHead"
 import Badge from "../components/Badge"
 import { fmtCLP } from "../utils/format"
 
-const ESTADO_FACTURA_CLASE = {
-  BORRADOR: "b-solicitado",
-  EMITIDA: "b-disponible",
-  ANULADA: "b-cancelado",
+const FORM_INICIAL = {
+  viajeId: "",
+  descuentoPct: 0,
+  formaPago: "TRANSFERENCIA",
+  observacion: "",
 }
 
 function FacturacionView() {
@@ -18,36 +19,35 @@ function FacturacionView() {
   const [facturas, setFacturas] = useState([])
   const [notasCredito, setNotasCredito] = useState([])
   const [filtroEstado, setFiltroEstado] = useState("")
-  const [mensajeError, setMensajeError] = useState("")
-  const [mensajeOk, setMensajeOk] = useState("")
 
-  const [formNueva, setFormNueva] = useState({
-    viajeId: "",
-    descuentoPct: 0,
-    formaPago: "Transferencia",
-    observacion: "",
-  })
-
+  const [form, setForm] = useState(FORM_INICIAL)
   const [editando, setEditando] = useState(null)
-  const [formEdit, setFormEdit] = useState({
-    descuentoPct: 0,
-    formaPago: "Transferencia",
-    observacion: "",
-  })
+  const [editForm, setEditForm] = useState({ descuentoPct: 0, formaPago: "TRANSFERENCIA", observacion: "" })
 
-  const [aEliminar, setAEliminar] = useState(null)
   const [aAnular, setAAnular] = useState(null)
   const [motivoAnulacion, setMotivoAnulacion] = useState("")
 
-  const cargarDatos = async (estadoFiltro = filtroEstado) => {
-    setMensajeError("")
+  const [mensajeError, setMensajeError] = useState("")
+  const [mensajeOk, setMensajeOk] = useState("")
+
+  const viajesDisponibles = useMemo(() => {
+    return trips.filter((t) => t.estado !== "Cancelado")
+  }, [trips])
+
+  useEffect(() => {
+    if (!form.viajeId && viajesDisponibles.length > 0) {
+      setForm((prev) => ({ ...prev, viajeId: viajesDisponibles[0].id }))
+    }
+  }, [viajesDisponibles, form.viajeId])
+
+  const cargarDatos = async (estadoActual = filtroEstado) => {
     try {
-      const [facs, ncs] = await Promise.all([
-        fleetApi.listarFacturas(estadoFiltro || undefined),
+      const [listaFacturas, listaNotas] = await Promise.all([
+        fleetApi.listarFacturas(estadoActual || undefined),
         fleetApi.listarNotasCredito(),
       ])
-      setFacturas(Array.isArray(facs) ? facs : [])
-      setNotasCredito(Array.isArray(ncs) ? ncs : [])
+      setFacturas(Array.isArray(listaFacturas) ? listaFacturas : [])
+      setNotasCredito(Array.isArray(listaNotas) ? listaNotas : [])
     } catch (err) {
       setMensajeError(err?.message || "No se pudieron cargar las facturas.")
     }
@@ -57,60 +57,54 @@ function FacturacionView() {
     cargarDatos(filtroEstado)
   }, [filtroEstado])
 
-  useEffect(() => {
-    if (!formNueva.viajeId && trips.length > 0) {
-      setFormNueva((prev) => ({ ...prev, viajeId: trips[0].id }))
-    }
-  }, [trips, formNueva.viajeId])
-
-  const handleCrearFactura = async (e) => {
+  const handleCrearBorrador = async (e) => {
     e.preventDefault()
     setMensajeError("")
     setMensajeOk("")
-    if (!formNueva.viajeId) {
-      setMensajeError("Debes seleccionar un viaje para generar la factura.")
+    if (!form.viajeId) {
+      setMensajeError("Selecciona un viaje para crear el borrador de factura.")
       return
     }
     try {
       await fleetApi.crearFactura({
-        viajeId: formNueva.viajeId,
-        descuentoPct: Number(formNueva.descuentoPct) || 0,
-        formaPago: formNueva.formaPago,
-        observacion: formNueva.observacion.trim(),
+        viajeId: form.viajeId,
+        descuentoPct: Number(form.descuentoPct) || 0,
+        formaPago: form.formaPago,
+        observacion: form.observacion.trim(),
       })
-      setMensajeOk("Factura creada en estado borrador.")
-      setFormNueva((prev) => ({ ...prev, descuentoPct: 0, observacion: "" }))
+      setForm((prev) => ({ ...FORM_INICIAL, viajeId: prev.viajeId }))
+      setMensajeOk("Factura borrador creada correctamente.")
       await cargarDatos()
     } catch (err) {
-      setMensajeError(err?.message || "Error al crear la factura.")
+      setMensajeError(err?.message || "No se pudo crear la factura borrador.")
     }
   }
 
   const abrirEditar = (fac) => {
     setEditando(fac)
-    setFormEdit({
+    setEditForm({
       descuentoPct: fac.descuentoPct ?? 0,
-      formaPago: fac.formaPago ?? "Transferencia",
+      formaPago: fac.formaPago ?? "TRANSFERENCIA",
       observacion: fac.observacion ?? "",
     })
   }
 
-  const guardarEdicion = async (e) => {
+  const handleGuardarEdicion = async (e) => {
     e.preventDefault()
     if (!editando) return
     setMensajeError("")
     setMensajeOk("")
     try {
-      await fleetApi.actualizarFactura(editando.id ?? editando.numero, {
-        descuentoPct: Number(formEdit.descuentoPct) || 0,
-        formaPago: formEdit.formaPago,
-        observacion: formEdit.observacion.trim(),
+      await fleetApi.actualizarFactura(editando.id, {
+        descuentoPct: Number(editForm.descuentoPct) || 0,
+        formaPago: editForm.formaPago,
+        observacion: editForm.observacion.trim(),
       })
       setEditando(null)
       setMensajeOk("Borrador de factura actualizado.")
       await cargarDatos()
     } catch (err) {
-      setMensajeError(err?.message || "Error al actualizar la factura.")
+      setMensajeError(err?.message || "No se pudo actualizar la factura.")
     }
   }
 
@@ -118,25 +112,11 @@ function FacturacionView() {
     setMensajeError("")
     setMensajeOk("")
     try {
-      await fleetApi.emitirFactura(fac.id ?? fac.numero)
+      await fleetApi.emitirFactura(fac.id)
       setMensajeOk("Factura emitida correctamente.")
       await cargarDatos()
     } catch (err) {
       setMensajeError(err?.message || "No se pudo emitir la factura.")
-    }
-  }
-
-  const confirmarEliminar = async () => {
-    if (!aEliminar) return
-    setMensajeError("")
-    setMensajeOk("")
-    try {
-      await fleetApi.eliminarFactura(aEliminar.id ?? aEliminar.numero)
-      setAEliminar(null)
-      setMensajeOk("Borrador de factura eliminado.")
-      await cargarDatos()
-    } catch (err) {
-      setMensajeError(err?.message || "No se pudo eliminar la factura.")
     }
   }
 
@@ -145,17 +125,17 @@ function FacturacionView() {
     setMotivoAnulacion("")
   }
 
-  const confirmarAnular = async (e) => {
+  const handleConfirmarAnulacion = async (e) => {
     e.preventDefault()
     if (!aAnular) return
     if (!motivoAnulacion.trim()) {
-      setMensajeError("Debes indicar un motivo para anular la factura.")
+      setMensajeError("Debes indicar un motivo de anulación.")
       return
     }
     setMensajeError("")
     setMensajeOk("")
     try {
-      await fleetApi.anularFactura(aAnular.id ?? aAnular.numero, { motivo: motivoAnulacion.trim() })
+      await fleetApi.anularFactura(aAnular.id, { motivo: motivoAnulacion.trim() })
       setAAnular(null)
       setMotivoAnulacion("")
       setMensajeOk("Factura anulada y nota de crédito emitida.")
@@ -165,19 +145,23 @@ function FacturacionView() {
     }
   }
 
-  const nombreCliente = (fac) => {
+  const nombreClienteDe = (fac) => {
     if (fac.clienteNombre) return fac.clienteNombre
-    const cli = clientes.find((c) => c.id === fac.clienteId)
-    return cli?.nombre ?? fac.clienteId ?? "—"
+    const cli = clientes.find((c) => Number(c.id) === Number(fac.clienteId))
+    return cli?.nombre ?? "—"
   }
 
-  const montoDe = (fac) => fac.total ?? fac.montoTotal ?? fac.monto ?? 0
+  const claseEstado = (estado) => {
+    if (estado === "EMITIDA") return "b-disponible"
+    if (estado === "ANULADA") return "b-cancelado"
+    return "b-solicitado"
+  }
 
   return (
     <>
       <RoleHead
         title="Facturación y cobranza"
-        description="Crea borradores desde viajes, edita antes de emitir, emite facturas, anula con nota de crédito y revisa el historial."
+        description="Crea borradores de factura desde viajes, edítalos, emítelos o anúlalos generando notas de crédito."
       />
 
       {mensajeError && (
@@ -191,172 +175,162 @@ function FacturacionView() {
         </Alert>
       )}
 
-      <Row className="g-4">
-        <Col lg={4}>
-          <Card>
-            <Card.Body>
-              <Card.Title as="h3">Nueva factura (borrador)</Card.Title>
-              <Form onSubmit={handleCrearFactura}>
-                <Form.Group className="mb-3" controlId="fac-viaje">
+      <Card className="mb-4">
+        <Card.Body>
+          <Card.Title as="h3">Nueva factura (borrador)</Card.Title>
+          <Form onSubmit={handleCrearBorrador}>
+            <Row className="g-3 align-items-end">
+              <Col md={4}>
+                <Form.Group controlId="fac-viaje">
                   <Form.Label>Viaje</Form.Label>
                   <Form.Select
-                    value={formNueva.viajeId}
-                    onChange={(e) => setFormNueva((p) => ({ ...p, viajeId: e.target.value }))}
-                    required
+                    value={form.viajeId}
+                    onChange={(e) => setForm((f) => ({ ...f, viajeId: e.target.value }))}
                   >
-                    {trips.map((t) => (
+                    {viajesDisponibles.map((t) => (
                       <option key={t.id} value={t.id}>
-                        {t.id} — {t.origen} → {t.destino} ({fmtCLP(t.costo)})
+                        {t.id} · {t.origen} → {t.destino} ({fmtCLP(t.costo)})
                       </option>
                     ))}
                   </Form.Select>
                 </Form.Group>
-
-                <Form.Group className="mb-3" controlId="fac-descuento">
+              </Col>
+              <Col sm={6} md={2}>
+                <Form.Group controlId="fac-descuento">
                   <Form.Label>Descuento (%)</Form.Label>
                   <Form.Control
                     type="number"
                     min={0}
                     max={100}
-                    value={formNueva.descuentoPct}
-                    onChange={(e) => setFormNueva((p) => ({ ...p, descuentoPct: e.target.value }))}
+                    value={form.descuentoPct}
+                    onChange={(e) => setForm((f) => ({ ...f, descuentoPct: e.target.value }))}
                   />
                 </Form.Group>
-
-                <Form.Group className="mb-3" controlId="fac-pago">
+              </Col>
+              <Col sm={6} md={3}>
+                <Form.Group controlId="fac-pago">
                   <Form.Label>Forma de pago</Form.Label>
                   <Form.Select
-                    value={formNueva.formaPago}
-                    onChange={(e) => setFormNueva((p) => ({ ...p, formaPago: e.target.value }))}
+                    value={form.formaPago}
+                    onChange={(e) => setForm((f) => ({ ...f, formaPago: e.target.value }))}
                   >
-                    <option value="Transferencia">Transferencia</option>
-                    <option value="Crédito 30 días">Crédito 30 días</option>
-                    <option value="Efectivo">Efectivo</option>
+                    <option value="TRANSFERENCIA">Transferencia</option>
+                    <option value="CREDITO_30">Crédito 30 días</option>
+                    <option value="EFECTIVO">Efectivo</option>
                   </Form.Select>
                 </Form.Group>
-
-                <Form.Group className="mb-3" controlId="fac-obs">
+              </Col>
+              <Col md={3}>
+                <Form.Group controlId="fac-obs">
                   <Form.Label>Observación</Form.Label>
                   <Form.Control
-                    value={formNueva.observacion}
-                    onChange={(e) => setFormNueva((p) => ({ ...p, observacion: e.target.value }))}
+                    value={form.observacion}
+                    onChange={(e) => setForm((f) => ({ ...f, observacion: e.target.value }))}
                     placeholder="Opcional"
                   />
                 </Form.Group>
-
-                <Button type="submit" className="w-100">
-                  Guardar borrador
+              </Col>
+              <Col xs={12}>
+                <Button type="submit" variant="primary">
+                  Crear borrador
                 </Button>
-              </Form>
-            </Card.Body>
-          </Card>
-        </Col>
+              </Col>
+            </Row>
+          </Form>
+        </Card.Body>
+      </Card>
 
-        <Col lg={8}>
-          <Card>
-            <Card.Body>
-              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <Card.Title as="h3" className="mb-0">
-                  Facturas
-                </Card.Title>
-                <Form.Select
-                  size="sm"
-                  style={{ maxWidth: 200 }}
-                  aria-label="Filtrar facturas por estado"
-                  value={filtroEstado}
-                  onChange={(e) => setFiltroEstado(e.target.value)}
-                >
-                  <option value="">Todos los estados</option>
-                  <option value="BORRADOR">Borrador</option>
-                  <option value="EMITIDA">Emitida</option>
-                  <option value="ANULADA">Anulada</option>
-                </Form.Select>
-              </div>
+      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <h3 className="section-title mb-0">Facturas</h3>
+        <Form.Select
+          size="sm"
+          className="w-auto"
+          aria-label="Filtrar por estado"
+          value={filtroEstado}
+          onChange={(e) => setFiltroEstado(e.target.value)}
+        >
+          <option value="">Todos los estados</option>
+          <option value="BORRADOR">BORRADOR</option>
+          <option value="EMITIDA">EMITIDA</option>
+          <option value="ANULADA">ANULADA</option>
+        </Form.Select>
+      </div>
 
-              {facturas.length === 0 ? (
-                <div className="empty">No hay facturas para el filtro seleccionado.</div>
-              ) : (
-                <Table responsive hover size="sm" className="align-middle mb-0">
-                  <thead>
-                    <tr>
-                      <th>Folio / ID</th>
-                      <th>Cliente</th>
-                      <th>Viaje</th>
-                      <th>Total</th>
-                      <th>Estado</th>
-                      <th>Acciones</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {facturas.map((fac) => {
-                      const estado = fac.estado ?? "BORRADOR"
-                      const idFac = fac.id ?? fac.numero
-                      return (
-                        <tr key={idFac}>
-                          <td>{fac.folio ?? idFac}</td>
-                          <td>{nombreCliente(fac)}</td>
-                          <td>{fac.viajeCodigo ?? fac.viajeId ?? "—"}</td>
-                          <td>{fmtCLP(montoDe(fac))}</td>
-                          <td>
-                            <Badge clase={ESTADO_FACTURA_CLASE[estado] ?? "b-solicitado"}>{estado}</Badge>
-                          </td>
-                          <td>
-                            <div className="d-flex flex-wrap gap-1">
-                              {estado === "BORRADOR" && (
-                                <>
-                                  <Button size="sm" variant="primary" onClick={() => handleEmitir(fac)}>
-                                    Emitir
-                                  </Button>
-                                  <Button size="sm" variant="outline-secondary" onClick={() => abrirEditar(fac)}>
-                                    Editar
-                                  </Button>
-                                  <Button size="sm" variant="outline-danger" onClick={() => setAEliminar(fac)}>
-                                    Eliminar
-                                  </Button>
-                                </>
-                              )}
-                              {estado === "EMITIDA" && (
-                                <Button size="sm" variant="outline-danger" onClick={() => abrirAnular(fac)}>
-                                  Anular
-                                </Button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </Table>
-              )}
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
+      <Card className="mb-4">
+        <Card.Body>
+          {facturas.length === 0 ? (
+            <div className="empty">No hay facturas registradas para el filtro seleccionado.</div>
+          ) : (
+            <Table responsive hover size="sm" className="align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Folio</th>
+                  <th>Viaje</th>
+                  <th>Cliente</th>
+                  <th>Total</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {facturas.map((fac) => (
+                  <tr key={fac.id}>
+                    <td>{fac.folio ?? `FAC-${fac.id}`}</td>
+                    <td>{fac.viajeCodigo ?? fac.viajeId ?? "—"}</td>
+                    <td>{nombreClienteDe(fac)}</td>
+                    <td>{fmtCLP(fac.total ?? fac.montoTotal ?? fac.monto ?? 0)}</td>
+                    <td>
+                      <Badge clase={claseEstado(fac.estado)}>{fac.estado}</Badge>
+                    </td>
+                    <td>
+                      <div className="d-flex flex-wrap gap-1">
+                        {fac.estado === "BORRADOR" && (
+                          <>
+                            <Button size="sm" variant="outline-secondary" onClick={() => abrirEditar(fac)}>
+                              Editar
+                            </Button>
+                            <Button size="sm" variant="success" onClick={() => handleEmitir(fac)}>
+                              Emitir
+                            </Button>
+                          </>
+                        )}
+                        {fac.estado === "EMITIDA" && (
+                          <Button size="sm" variant="outline-danger" onClick={() => abrirAnular(fac)}>
+                            Anular
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </Card.Body>
+      </Card>
 
       <h3 className="section-title">Notas de crédito</h3>
       <Card>
         <Card.Body>
           {notasCredito.length === 0 ? (
-            <div className="empty">No hay notas de crédito registradas.</div>
+            <div className="empty">No hay notas de crédito emitidas.</div>
           ) : (
             <Table responsive hover size="sm" className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Folio / ID</th>
+                  <th>Folio NC</th>
                   <th>Factura</th>
                   <th>Motivo</th>
                   <th>Monto</th>
-                  <th>Fecha</th>
                 </tr>
               </thead>
               <tbody>
-                {notasCredito.map((nc, idx) => (
-                  <tr key={nc.id ?? nc.folio ?? idx}>
-                    <td>{nc.folio ?? nc.id ?? idx + 1}</td>
+                {notasCredito.map((nc, i) => (
+                  <tr key={nc.id ?? i}>
+                    <td>{nc.folio ?? `NC-${nc.id ?? i + 1}`}</td>
                     <td>{nc.facturaFolio ?? nc.facturaId ?? "—"}</td>
                     <td>{nc.motivo ?? "—"}</td>
                     <td>{fmtCLP(nc.monto ?? nc.total ?? 0)}</td>
-                    <td>{nc.fecha ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -366,37 +340,37 @@ function FacturacionView() {
       </Card>
 
       <Modal show={Boolean(editando)} onHide={() => setEditando(null)} centered>
-        <Form onSubmit={guardarEdicion}>
+        <Form onSubmit={handleGuardarEdicion}>
           <Modal.Header closeButton>
-            <Modal.Title>Editar borrador de factura</Modal.Title>
+            <Modal.Title>Editar borrador {editando?.folio}</Modal.Title>
           </Modal.Header>
           <Modal.Body>
-            <Form.Group className="mb-3" controlId="fe-descuento">
+            <Form.Group className="mb-3" controlId="edit-descuento">
               <Form.Label>Descuento (%)</Form.Label>
               <Form.Control
                 type="number"
                 min={0}
                 max={100}
-                value={formEdit.descuentoPct}
-                onChange={(e) => setFormEdit((p) => ({ ...p, descuentoPct: e.target.value }))}
+                value={editForm.descuentoPct}
+                onChange={(e) => setEditForm((f) => ({ ...f, descuentoPct: e.target.value }))}
               />
             </Form.Group>
-            <Form.Group className="mb-3" controlId="fe-pago">
+            <Form.Group className="mb-3" controlId="edit-pago">
               <Form.Label>Forma de pago</Form.Label>
               <Form.Select
-                value={formEdit.formaPago}
-                onChange={(e) => setFormEdit((p) => ({ ...p, formaPago: e.target.value }))}
+                value={editForm.formaPago}
+                onChange={(e) => setEditForm((f) => ({ ...f, formaPago: e.target.value }))}
               >
-                <option value="Transferencia">Transferencia</option>
-                <option value="Crédito 30 días">Crédito 30 días</option>
-                <option value="Efectivo">Efectivo</option>
+                <option value="TRANSFERENCIA">Transferencia</option>
+                <option value="CREDITO_30">Crédito 30 días</option>
+                <option value="EFECTIVO">Efectivo</option>
               </Form.Select>
             </Form.Group>
-            <Form.Group className="mb-3" controlId="fe-obs">
+            <Form.Group controlId="edit-obs">
               <Form.Label>Observación</Form.Label>
               <Form.Control
-                value={formEdit.observacion}
-                onChange={(e) => setFormEdit((p) => ({ ...p, observacion: e.target.value }))}
+                value={editForm.observacion}
+                onChange={(e) => setEditForm((f) => ({ ...f, observacion: e.target.value }))}
               />
             </Form.Group>
           </Modal.Body>
@@ -411,33 +385,21 @@ function FacturacionView() {
         </Form>
       </Modal>
 
-      <Modal show={Boolean(aEliminar)} onHide={() => setAEliminar(null)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title>Confirmar eliminación</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>¿Seguro que deseas eliminar este borrador de factura?</Modal.Body>
-        <Modal.Footer>
-          <Button type="button" variant="secondary" onClick={() => setAEliminar(null)}>
-            Cancelar
-          </Button>
-          <Button type="button" variant="danger" onClick={confirmarEliminar}>
-            Eliminar
-          </Button>
-        </Modal.Footer>
-      </Modal>
-
       <Modal show={Boolean(aAnular)} onHide={() => setAAnular(null)} centered>
-        <Form onSubmit={confirmarAnular}>
+        <Form onSubmit={handleConfirmarAnulacion}>
           <Modal.Header closeButton>
-            <Modal.Title>Anular factura (genera nota de crédito)</Modal.Title>
+            <Modal.Title>Anular factura {aAnular?.folio}</Modal.Title>
           </Modal.Header>
           <Modal.Body>
-            <Form.Group controlId="fa-motivo">
+            <p className="small text-secondary">
+              Al anular una factura emitida se generará automáticamente una nota de crédito asociada.
+            </p>
+            <Form.Group controlId="motivo-anulacion">
               <Form.Label>Motivo de anulación</Form.Label>
               <Form.Control
                 value={motivoAnulacion}
                 onChange={(e) => setMotivoAnulacion(e.target.value)}
-                placeholder="Ej: Error en tarifa o servicio cancelado"
+                placeholder="Ej: Error en monto o datos del cliente"
                 required
               />
             </Form.Group>
@@ -447,7 +409,7 @@ function FacturacionView() {
               Cancelar
             </Button>
             <Button type="submit" variant="danger">
-              Anular y emitir nota de crédito
+              Confirmar anulación
             </Button>
           </Modal.Footer>
         </Form>
