@@ -30,11 +30,11 @@ describe("cliente HTTP", () => {
     sessionStore.guardar(sesion)
     fetchMock.mockResolvedValueOnce(respuesta(200, [{ id: 1 }]))
 
-    const datos = await request("/api/viajes")
+    const datos = await request("/api/despachos")
 
     expect(datos).toEqual([{ id: 1 }])
     const [url, opciones] = fetchMock.mock.calls[0]
-    expect(url).toMatch(/\/api\/viajes$/)
+    expect(url).toMatch(/\/api\/despachos$/)
     expect(opciones.headers.Authorization).toBe("Bearer acceso-1")
   })
 
@@ -42,7 +42,7 @@ describe("cliente HTTP", () => {
     sessionStore.guardar(sesion)
     fetchMock.mockResolvedValueOnce(respuesta(200, {}))
 
-    await request("/api/auth/login", { method: "POST", body: { username: "a", password: "b" }, auth: false })
+    await request("/api/acceso/login", { method: "POST", body: { username: "a", password: "b" }, auth: false })
 
     const [, opciones] = fetchMock.mock.calls[0]
     expect(opciones.headers.Authorization).toBeUndefined()
@@ -54,14 +54,14 @@ describe("cliente HTTP", () => {
     sessionStore.guardar(sesion)
     fetchMock.mockResolvedValueOnce(respuesta(204))
 
-    expect(await request("/api/viajes/1", { method: "DELETE" })).toBeNull()
+    expect(await request("/api/despachos/1", { method: "DELETE" })).toBeNull()
   })
 
   it("lanza un ApiError con el mensaje que entrega el backend", async () => {
     sessionStore.guardar(sesion)
     fetchMock.mockResolvedValueOnce(respuesta(409, { mensaje: "El vehículo no está disponible", detalles: ["x"] }))
 
-    await expect(request("/api/viajes/1/asignar", { method: "PATCH", body: {} })).rejects.toMatchObject({
+    await expect(request("/api/despachos/1/asignar", { method: "PATCH", body: {} })).rejects.toMatchObject({
       name: "ApiError",
       status: 409,
       message: "El vehículo no está disponible",
@@ -78,11 +78,11 @@ describe("cliente HTTP", () => {
       )
       .mockResolvedValueOnce(respuesta(200, [{ id: 7 }]))
 
-    const datos = await request("/api/viajes")
+    const datos = await request("/api/despachos")
 
     expect(datos).toEqual([{ id: 7 }])
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[1][0]).toMatch(/\/api\/auth\/refresh$/)
+    expect(fetchMock.mock.calls[1][0]).toMatch(/\/api\/acceso\/refresh$/)
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ refreshToken: "refresco-1" })
     expect(fetchMock.mock.calls[2][1].headers.Authorization).toBe("Bearer acceso-2")
     expect(sessionStore.leer()).toMatchObject({ accessToken: "acceso-2", refreshToken: "refresco-2" })
@@ -92,14 +92,14 @@ describe("cliente HTTP", () => {
     sessionStore.guardar(sesion)
     let renovaciones = 0
     fetchMock.mockImplementation(async (url, opciones) => {
-      if (String(url).endsWith("/api/auth/refresh")) {
+      if (String(url).endsWith("/api/acceso/refresh")) {
         renovaciones += 1
         return respuesta(200, { accessToken: "acceso-2", refreshToken: "refresco-2", usuario: { id: 1 } })
       }
       return opciones.headers.Authorization === "Bearer acceso-2" ? respuesta(200, []) : respuesta(401)
     })
 
-    await Promise.all([request("/api/viajes"), request("/api/vehiculos")])
+    await Promise.all([request("/api/despachos"), request("/api/flota")])
 
     expect(renovaciones).toBe(1)
   })
@@ -108,7 +108,7 @@ describe("cliente HTTP", () => {
     sessionStore.guardar(sesion)
     fetchMock.mockResolvedValueOnce(respuesta(401)).mockResolvedValueOnce(respuesta(401))
 
-    await expect(request("/api/viajes")).rejects.toMatchObject({ status: 401 })
+    await expect(request("/api/despachos")).rejects.toMatchObject({ status: 401 })
 
     expect(sessionStore.leer()).toBeNull()
     expect(alExpirar).toHaveBeenCalledTimes(1)
@@ -118,7 +118,7 @@ describe("cliente HTTP", () => {
     sessionStore.guardar(sesion)
     fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"))
 
-    const error = await request("/api/viajes").catch((e) => e)
+    const error = await request("/api/despachos").catch((e) => e)
 
     expect(error).toBeInstanceOf(ApiError)
     expect(error.status).toBe(0)
