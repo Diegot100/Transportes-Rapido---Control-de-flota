@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Alert, Button, Card, Col, Form, Row, Table } from "react-bootstrap"
+import { Alert, Button, Card, Col, Form, Modal, Row, Table } from "react-bootstrap"
 import { useFleet } from "../context/useFleet"
 import RoleHead from "../components/RoleHead"
 import Badge from "../components/Badge"
@@ -7,11 +7,23 @@ import { KM_INTERVALO_MANTENCION } from "../data/constants"
 import { fmtNum } from "../utils/format"
 
 function MantenimientoView() {
-  const { vehiculos, maintenance, registrarMantencion, cerrarMantencion } = useFleet()
+  const {
+    vehiculos,
+    maintenance,
+    registrarMantencion,
+    actualizarMantencion,
+    eliminarMantencion,
+    iniciarMantencion,
+    cerrarMantencion,
+  } = useFleet()
 
   const formVacio = { vehiculo: vehiculos[0]?.patente ?? "", tipo: "Preventivo", detalle: "", fecha: "" }
   const [form, setForm] = useState(formVacio)
   const [faltantes, setFaltantes] = useState([])
+
+  const [editando, setEditando] = useState(null)
+  const [formEdit, setFormEdit] = useState({ vehiculo: "", tipo: "Preventivo", detalle: "", fecha: "" })
+  const [aEliminar, setAEliminar] = useState(null)
 
   const alertas = vehiculos.filter((v) => v.km - v.kmUltMant >= KM_INTERVALO_MANTENCION)
 
@@ -31,6 +43,29 @@ function MantenimientoView() {
     if (faltan.length) return
     registrarMantencion(form)
     setForm(formVacio)
+  }
+
+  const abrirEditar = (m) => {
+    setEditando(m)
+    setFormEdit({
+      vehiculo: m.vehiculo ?? vehiculos[0]?.patente ?? "",
+      tipo: m.tipo ?? "Preventivo",
+      detalle: m.detalle ?? "",
+      fecha: m.fecha ?? "",
+    })
+  }
+
+  const guardarEdicion = async (e) => {
+    e.preventDefault()
+    if (!editando) return
+    const ok = await actualizarMantencion?.(editando.id, formEdit)
+    if (ok !== false) setEditando(null)
+  }
+
+  const confirmarEliminar = async () => {
+    if (!aEliminar) return
+    await eliminarMantencion?.(aEliminar.id)
+    setAEliminar(null)
   }
 
   return (
@@ -147,7 +182,19 @@ function MantenimientoView() {
                         <td>{m.detalle}</td>
                         <td>{m.fecha}</td>
                         <td>
-                          {m.estado === "En curso" ? (
+                          {m.estado === "Programado" ? (
+                            <div className="d-flex flex-wrap gap-1">
+                              <Button size="sm" variant="outline-primary" onClick={() => iniciarMantencion?.(m.id)}>
+                                Iniciar
+                              </Button>
+                              <Button size="sm" variant="outline-secondary" onClick={() => abrirEditar(m)}>
+                                Editar
+                              </Button>
+                              <Button size="sm" variant="outline-danger" onClick={() => setAEliminar(m)}>
+                                Eliminar
+                              </Button>
+                            </div>
+                          ) : m.estado === "En curso" ? (
                             <Button size="sm" variant="outline-secondary" onClick={() => cerrarMantencion(m.id)}>
                               Marcar terminada
                             </Button>
@@ -165,6 +212,79 @@ function MantenimientoView() {
           </Card>
         </Col>
       </Row>
+
+      <Modal show={Boolean(editando)} onHide={() => setEditando(null)} centered>
+        <Form onSubmit={guardarEdicion}>
+          <Modal.Header closeButton>
+            <Modal.Title>Editar mantención {editando?.id}</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            <Form.Group className="mb-3" controlId="me-vehiculo">
+              <Form.Label>Vehículo</Form.Label>
+              <Form.Select
+                value={formEdit.vehiculo}
+                onChange={(e) => setFormEdit((p) => ({ ...p, vehiculo: e.target.value }))}
+              >
+                {vehiculos.map((v) => (
+                  <option key={v.patente} value={v.patente}>
+                    {v.patente} — {v.marca} {v.modelo}
+                  </option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="me-tipo">
+              <Form.Label>Tipo</Form.Label>
+              <Form.Select
+                value={formEdit.tipo}
+                onChange={(e) => setFormEdit((p) => ({ ...p, tipo: e.target.value }))}
+              >
+                <option>Preventivo</option>
+                <option>Correctivo</option>
+              </Form.Select>
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="me-detalle">
+              <Form.Label>Detalle</Form.Label>
+              <Form.Control
+                value={formEdit.detalle}
+                onChange={(e) => setFormEdit((p) => ({ ...p, detalle: e.target.value }))}
+                required
+              />
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="me-fecha">
+              <Form.Label>Fecha programada</Form.Label>
+              <Form.Control
+                type="date"
+                value={formEdit.fecha}
+                onChange={(e) => setFormEdit((p) => ({ ...p, fecha: e.target.value }))}
+                required
+              />
+            </Form.Group>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button type="button" variant="secondary" onClick={() => setEditando(null)}>
+              Cancelar
+            </Button>
+            <Button type="submit" variant="primary">
+              Guardar
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
+
+      <Modal show={Boolean(aEliminar)} onHide={() => setAEliminar(null)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title>Confirmar eliminación</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>¿Seguro que deseas eliminar la mantención {aEliminar?.id}?</Modal.Body>
+        <Modal.Footer>
+          <Button type="button" variant="secondary" onClick={() => setAEliminar(null)}>
+            Cancelar
+          </Button>
+          <Button type="button" variant="danger" onClick={confirmarEliminar}>
+            Eliminar
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </>
   )
 }
