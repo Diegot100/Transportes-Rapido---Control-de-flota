@@ -156,6 +156,81 @@ export const fleetApi = {
     request(`${RUTAS.mantenciones}/${idNumerico(id)}/iniciar`, { method: "PATCH" }),
 
   cerrarMantencion: (id) => request(`${RUTAS.mantenciones}/${idNumerico(id)}/cerrar`, { method: "PATCH" }),
+
+  // --- Usuarios ---
+  listarUsuarios: (rol) =>
+    request(rol ? `${RUTAS.usuarios}?rol=${encodeURIComponent(rol)}` : RUTAS.usuarios),
+
+  crearUsuario: ({ username, password, nombre, rol, clienteId, conductorId, activo }) =>
+    request(RUTAS.usuarios, {
+      method: "POST",
+      body: { username, password, nombre, rol, clienteId, conductorId, activo },
+    }),
+
+  actualizarUsuario: (id, { username, password, nombre, rol, clienteId, conductorId, activo }) =>
+    request(`${RUTAS.usuarios}/${id}`, {
+      method: "PUT",
+      body: { username, password, nombre, rol, clienteId, conductorId, activo },
+    }),
+
+  eliminarUsuario: (id) =>
+    request(`${RUTAS.usuarios}/${id}`, { method: "DELETE" }),
+
+  // --- Facturación ---
+  listarFacturas: (estado) =>
+    request(estado ? `${RUTAS.facturas}?estado=${encodeURIComponent(estado)}` : RUTAS.facturas),
+
+  crearFactura: ({ viajeId, descuentoPct, formaPago, observacion }) =>
+    request(RUTAS.facturas, {
+      method: "POST",
+      body: { viajeId: idNumerico(viajeId), descuentoPct, formaPago, observacion },
+    }),
+
+  actualizarFactura: (id, { descuentoPct, formaPago, observacion }) =>
+    request(`${RUTAS.facturas}/${id}`, {
+      method: "PUT",
+      body: { descuentoPct, formaPago, observacion },
+    }),
+
+  eliminarFactura: (id) =>
+    request(`${RUTAS.facturas}/${id}`, { method: "DELETE" }),
+
+  emitirFactura: (id) =>
+    request(`${RUTAS.facturas}/${id}/emitir`, { method: "PATCH" }),
+
+  anularFactura: (id, { motivo }) =>
+    request(`${RUTAS.facturas}/${id}/anular`, { method: "POST", body: { motivo } }),
+
+  listarNotasCredito: () =>
+    request(`${RUTAS.facturas}/notas-credito`),
+
+  // --- Reportes / Informes ---
+  reporteVentas: (desde, hasta) =>
+    request(`${RUTAS.informes}/ventas?desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}`),
+
+  reporteOperacion: (desde, hasta) =>
+    request(`${RUTAS.informes}/operacion?desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}`),
+
+  guardarReporte: ({ titulo, desde, hasta }) =>
+    request(`${RUTAS.informes}/guardados`, {
+      method: "POST",
+      body: { titulo, desde, hasta },
+    }),
+
+  listarReportesGuardados: () =>
+    request(`${RUTAS.informes}/guardados`),
+
+  obtenerReporteGuardado: (id) =>
+    request(`${RUTAS.informes}/guardados/${id}`),
+
+  renombrarReporte: (id, { titulo }) =>
+    request(`${RUTAS.informes}/guardados/${id}`, {
+      method: "PUT",
+      body: { titulo },
+    }),
+
+  eliminarReporte: (id) =>
+    request(`${RUTAS.informes}/guardados/${id}`, { method: "DELETE" }),
 }
 
 const invertir = (mapa) => Object.fromEntries(Object.entries(mapa).map(([clave, valor]) => [valor, clave]))
